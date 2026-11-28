@@ -1,7 +1,7 @@
 "use client"
 
 import { Link } from "@/i18n/navigation"
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -33,7 +33,7 @@ import { endReasonMessageKey } from "@/lib/utils/end-reasons"
 import { MatchDashboard } from "@/components/features/match-insights/match-dashboard"
 import { MatchFlow } from "@/components/features/match-insights/match-flow"
 import { AiAnalysisCard, type AnalysisStatus } from "@/components/features/match-insights/ai-analysis-card"
-import { PdfExportButton } from "@/components/features/match-insights/pdf-export-button"
+import { PdfExportButton, usePdfExport } from "@/components/features/match-insights/pdf-export-button"
 import dynamic from "next/dynamic"
 import { focusSide, shortSideNames } from "@/components/features/match-insights/labels"
 import { buildMatchInsights, type Side } from "@/lib/utils/match-insights"
@@ -85,14 +85,22 @@ interface MatchDetailsProps {
   }
   /** The two admin accounts see the AI analysis card */
   canUseAi?: boolean
+  /** False when an admin opens someone else's match from the admin list: no scoring or rematch */
+  isOwner?: boolean
+  /** "AI analysis + PDF" on the admin list: write the analysis if needed, then download the PDF with it */
+  autoAiPdf?: boolean
 }
 
-export function MatchDetails({ match, canUseAi = false }: MatchDetailsProps) {
+export function MatchDetails({ match, canUseAi = false, isOwner = true, autoAiPdf = false }: MatchDetailsProps) {
   const [copiedLink, setCopiedLink] = useState(false)
   const isDoubles = match.playerThreeId && match.playerFourId
   const t = useTranslations('common')
   const tMatch = useTranslations('match')
   const tInsights = useTranslations('insights')
+  const tAdmin = useTranslations('admin')
+  // An admin on someone else's match came from the admin list, so back leads there
+  const backHref = canUseAi && !isOwner ? "/admin" : "/matches"
+  const backLabel = canUseAi && !isOwner ? tAdmin('allMatches') : t('backToMatches')
   // Early endings (retirement, injury) are named on the badge and in the details
   const endReasonKey = endReasonMessageKey(match.retirementReason)
   const endReason = endReasonKey ? tMatch(endReasonKey) : null
@@ -234,6 +242,26 @@ export function MatchDetails({ match, canUseAi = false }: MatchDetailsProps) {
   const pdfButton = (look: { size?: "lg" | "sm" | "icon"; variant?: "default" | "outline"; className?: string }) => canUseAi
     ? <PdfExportMenu report={buildReport} filenameParts={reportFileParts} aiState={aiState} {...look} />
     : <PdfExportButton report={() => buildReport()} filenameParts={reportFileParts} {...look} />
+
+  // "AI analysis + PDF": once the analysis is there (saved before, or just written), download the PDF with it, once
+  const autoPdf = usePdfExport(reportFileParts)
+  const autoPdfDone = useRef(false)
+  // The report and export of the latest render; they change on every render, the trigger below does not
+  const latestExport = useRef({ report: buildReport, run: autoPdf.run })
+  useEffect(() => {
+    latestExport.current = { report: buildReport, run: autoPdf.run }
+  })
+  // While a new one is being written, wait for it rather than print an older one
+  const savedAnalysis = analysisStatus?.job.status === "pending" ? null : analysisStatus?.saved ?? null
+  useEffect(() => {
+    if (!autoAiPdf || !canUseAi || !savedAnalysis || autoPdfDone.current) return
+    autoPdfDone.current = true
+    // A reload should not download it again
+    window.history.replaceState(window.history.state, "", window.location.pathname)
+    toast.info(tInsights('aiAutoPdf'))
+    const { report, run } = latestExport.current
+    void run(report(true), "ai")
+  }, [autoAiPdf, canUseAi, savedAnalysis, tInsights])
   // The details card: the played time, the time so far, or at least how many points were logged
   const matchDurationText = durationText
     ?? (match.startTime && !isCompleted ? `${formatDuration((Date.now() - Date.parse(match.startTime)) / 60000)} (${t('ongoing')})` : null)
@@ -249,12 +277,12 @@ export function MatchDetails({ match, canUseAi = false }: MatchDetailsProps) {
           {/* One compact row of labelled icon buttons; text labels wrapped into three rows on phones */}
           <div className="flex items-center justify-between gap-2 px-4 py-2">
             <Button variant="outline" size="icon" asChild className="h-11 w-11">
-              <Link href="/matches" aria-label={t('backToMatches')} title={t('backToMatches')}>
+              <Link href={backHref} aria-label={backLabel} title={backLabel}>
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               </Link>
             </Button>
             <div className="flex items-center gap-2">
-              {isCompleted && (
+              {isCompleted && isOwner && (
                 <Button variant="outline" size="icon" asChild className="h-11 w-11">
                   <Link href={`/matches/new?rematch=${match.$id}`} aria-label={t('rematch')} title={t('rematch')}>
                     <RotateCcw className="h-4 w-4" aria-hidden="true" />
@@ -335,7 +363,7 @@ export function MatchDetails({ match, canUseAi = false }: MatchDetailsProps) {
               </div>
 
               {/* Continue match button for in-progress matches */}
-              {match.status === "In Progress" && (
+              {match.status === "In Progress" && isOwner && (
                 <Button size="sm" asChild className="mt-3">
                   <Link href={`/matches/live/${match.$id}`}>
                     <Play className="h-4 w-4 mr-2" />
@@ -354,13 +382,13 @@ export function MatchDetails({ match, canUseAi = false }: MatchDetailsProps) {
           {/* Actions row first, title on its own row so it never squeezes between buttons */}
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <Button variant="outline" size="sm" asChild>
-              <Link href="/matches">
+              <Link href={backHref}>
                 <ArrowLeft className="h-4 w-4 mr-2" />
-                {t('backToMatches')}
+                {backLabel}
               </Link>
             </Button>
             <div className="flex flex-wrap items-center justify-end gap-2">
-              {isCompleted && (
+              {isCompleted && isOwner && (
                 <Button variant="outline" size="sm" asChild>
                   <Link href={`/matches/new?rematch=${match.$id}`}>
                     <RotateCcw className="h-4 w-4 mr-2" aria-hidden="true" />
@@ -380,7 +408,7 @@ export function MatchDetails({ match, canUseAi = false }: MatchDetailsProps) {
                 <Share2 className="h-4 w-4 mr-2" />
                 {copiedLink ? t('copied') : match.status === "Completed" ? t('shareResults') : t('shareLive')}
               </Button>
-              {match.status === "In Progress" && (
+              {match.status === "In Progress" && isOwner && (
                 <Button size="sm" asChild>
                   <Link href={`/matches/live/${match.$id}`}>
                     <Play className="h-4 w-4 mr-2" />
@@ -438,7 +466,7 @@ export function MatchDetails({ match, canUseAi = false }: MatchDetailsProps) {
             dateLabel={dateLabel}
             tournamentName={match.tournamentName}
             durationText={durationText}
-            aiCard={canUseAi && insights.hasPoints ? <AiAnalysisCard matchId={match.$id} onChange={setAnalysisStatus} /> : undefined}
+            aiCard={canUseAi && insights.hasPoints ? <AiAnalysisCard matchId={match.$id} onChange={setAnalysisStatus} autoStart={autoAiPdf} /> : undefined}
             actions={insights.hasPoints ? (
               <div className="flex gap-2.5">
                 {pdfButton({ className: "h-12 flex-1 rounded-xl" })}

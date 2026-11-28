@@ -24,14 +24,19 @@ export interface AnalysisStatus {
  * Gemini's coach-style analysis of the match, for the two admin accounts. Creating one starts it
  * on the server and returns at once: the card says to come back in a few minutes, keeps checking
  * while it stays open, and the saved analysis is there on the next visit (and in the PDF).
+ *
+ * `autoStart` (the "AI analysis + PDF" button on the admin list) creates one by itself when the
+ * match has none yet and brings the card into view; a saved analysis is used as it is.
  */
-export function AiAnalysisCard({ matchId, onChange }: { matchId: string; onChange?: (status: AnalysisStatus) => void }) {
+export function AiAnalysisCard({ matchId, onChange, autoStart = false }: { matchId: string; onChange?: (status: AnalysisStatus) => void; autoStart?: boolean }) {
   const t = useTranslations("insights")
   const locale = useLocale()
   const [loaded, setLoaded] = useState(false)
   const [status, setStatus] = useState<AnalysisStatus>({ saved: null, job: { status: "idle" } })
   const [starting, setStarting] = useState(false)
   const [startError, setStartError] = useState<string | null>(null)
+  const autoStarted = useRef(false)
+  const cardRef = useRef<HTMLDivElement>(null)
   const notify = useRef(onChange)
   useEffect(() => {
     notify.current = onChange
@@ -66,7 +71,7 @@ export function AiAnalysisCard({ matchId, onChange }: { matchId: string; onChang
     return () => clearInterval(timer)
   }, [status.job.status, refresh])
 
-  const start = async () => {
+  const start = useCallback(async () => {
     setStarting(true)
     setStartError(null)
     try {
@@ -85,7 +90,15 @@ export function AiAnalysisCard({ matchId, onChange }: { matchId: string; onChang
     } finally {
       setStarting(false)
     }
-  }
+  }, [apply, locale, matchId, t])
+
+  // Opened with "AI analysis + PDF": show the card, and write the analysis if there is none yet
+  useEffect(() => {
+    if (!autoStart || !loaded || autoStarted.current) return
+    autoStarted.current = true
+    cardRef.current?.scrollIntoView?.({ behavior: "smooth", block: "center" })
+    if (!status.saved && status.job.status !== "pending") void start()
+  }, [autoStart, loaded, status, start])
 
   const { saved, job } = status
   const pending = job.status === "pending"
@@ -95,7 +108,7 @@ export function AiAnalysisCard({ matchId, onChange }: { matchId: string; onChang
     : []
 
   return (
-    <Card className="rounded-2xl border-violet-500/40 bg-violet-500/5" data-ai-analysis={job.status}>
+    <Card ref={cardRef} className="rounded-2xl border-violet-500/40 bg-violet-500/5" data-ai-analysis={job.status}>
       <CardContent className="flex flex-col gap-4 p-4 sm:p-5">
         <div className="flex items-center justify-between gap-2">
           <h3 className="flex items-center gap-2 text-[15px] font-bold">
@@ -114,7 +127,8 @@ export function AiAnalysisCard({ matchId, onChange }: { matchId: string; onChang
                 <Loader2 className="mt-0.5 h-4 w-4 shrink-0 animate-spin text-violet-500" />
                 <div className="flex flex-col gap-0.5">
                   <span className="text-[13.5px] font-bold">{t("aiPending")}</span>
-                  <span className="text-xs leading-relaxed text-muted-foreground">{t("aiPendingHint")}</span>
+                  {/* Leaving would lose the download the admin list asked for */}
+                  <span className="text-xs leading-relaxed text-muted-foreground">{autoStart ? t("aiAutoPdfWaiting") : t("aiPendingHint")}</span>
                 </div>
               </div>
             )}

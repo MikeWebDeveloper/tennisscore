@@ -2,6 +2,9 @@
 
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { BarChart3 } from "lucide-react"
+import { Sparkles } from "lucide-react"
 import { ExternalLink } from "lucide-react"
 import { Users } from "lucide-react"
 import { Trophy } from "lucide-react"
@@ -26,10 +29,17 @@ interface AdminMatchCardProps {
   }
 }
 
+/** The AI analysis needs a few points to say anything (the server refuses fewer than 4) */
+const MIN_AI_POINTS = 4
+
 export function AdminMatchCard({ match }: AdminMatchCardProps) {
   const t = useTranslations('common')
+  const tAdmin = useTranslations('admin')
   const params = useParams()
   const locale = params.locale as string
+  // A deleted match no longer opens; the match page and the AI work only on live data
+  const canOpen = !match.isDeleted
+  const canAnalyse = canOpen && (match.pointLog?.length ?? 0) >= MIN_AI_POINTS
   
   // Parse score to show current/final score
   const getMatchScore = () => {
@@ -133,6 +143,26 @@ export function AdminMatchCard({ match }: AdminMatchCardProps) {
             </div>
           </div>
         </div>
+
+        {/* The match page with its statistics, or straight to the AI analysis and its PDF */}
+        {canOpen && (
+          <div className="mt-3 flex flex-wrap justify-end gap-2 border-t pt-3">
+            <Button variant="outline" size="sm" asChild className="min-h-11 sm:min-h-9">
+              <Link href={`/matches/${match.$id}`} data-admin-open>
+                <BarChart3 className="h-4 w-4" aria-hidden="true" />
+                {tAdmin('openMatch')}
+              </Link>
+            </Button>
+            {canAnalyse && (
+              <Button size="sm" asChild className="min-h-11 sm:min-h-9 bg-violet-600 text-white hover:bg-violet-600/90">
+                <Link href={`/matches/${match.$id}?ai=pdf`} title={tAdmin('aiPdfHint')} data-admin-ai-pdf>
+                  <Sparkles className="h-4 w-4" aria-hidden="true" />
+                  {tAdmin('aiPdf')}
+                </Link>
+              </Button>
+            )}
+          </div>
+        )}
       </CardContent>
     </Card>
   )

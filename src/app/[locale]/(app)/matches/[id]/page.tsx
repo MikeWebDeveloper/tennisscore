@@ -5,10 +5,12 @@ import { getPlayersByIds } from "@/lib/actions/players"
 import { MatchDetails } from "./_components/match-details"
 import { Player } from "@/lib/types"
 
-export default async function MatchPage({ 
-  params 
-}: { 
-  params: Promise<{ id: string }> 
+export default async function MatchPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>
+  searchParams: Promise<{ ai?: string | string[] }>
 }) {
   const user = await getCurrentUser()
   if (!user) {
@@ -123,5 +125,16 @@ export default async function MatchPage({
     tournamentName: match.tournamentName || undefined,
   }
 
-  return <MatchDetails match={enhancedMatch} canUseAi={isAdmin(user.email)} />
+  const canUseAi = isAdmin(user.email)
+  // "AI analysis + PDF" on the admin list opens the match with ?ai=pdf
+  const { ai } = await searchParams
+
+  return (
+    <MatchDetails
+      match={enhancedMatch}
+      canUseAi={canUseAi}
+      isOwner={match.userId === user.$id}
+      autoAiPdf={canUseAi && ai === "pdf"}
+    />
+  )
 }

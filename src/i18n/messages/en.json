@@ -13,7 +13,10 @@
     "noMatchesFoundSearch": "No matches found for your search",
     "noMatchesFound": "No matches found",
     "loading": "Loading...",
-    "loadMore": "Load more ({remaining} remaining)"
+    "loadMore": "Load more ({remaining} remaining)",
+    "openMatch": "Match detail",
+    "aiPdf": "AI analysis + PDF",
+    "aiPdfHint": "Opens the match, writes the AI analysis if it has none yet, then downloads the PDF with it"
   },
   "auth": {
     "signingIn": "Signing in...",
@@ -2063,6 +2066,8 @@
     "doublesServePoints": "Points on serve {won}/{served} ({percent} %)",
     "doublesServeSecond": "On second serve {count}×",
     "doublesServeAces": "Aces {count}",
-    "doublesServeDoubleFaults": "Double faults {count}"
+    "doublesServeDoubleFaults": "Double faults {count}",
+    "aiAutoPdf": "Preparing the PDF with the AI analysis…",
+    "aiAutoPdfWaiting": "Keep this page open: the PDF with the analysis downloads as soon as it is ready (usually within a minute)."
   }
 }

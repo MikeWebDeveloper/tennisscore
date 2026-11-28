@@ -13,7 +13,10 @@
     "noMatchesFoundSearch": "Pro vaše vyhledávání nebyly nalezeny žádné zápasy",
     "noMatchesFound": "Žádné zápasy nenalezeny",
     "loading": "Načítání...",
-    "loadMore": "Načíst další (zbývá {remaining})"
+    "loadMore": "Načíst další (zbývá {remaining})",
+    "openMatch": "Detail zápasu",
+    "aiPdf": "AI rozbor + PDF",
+    "aiPdfHint": "Otevře zápas, vytvoří AI rozbor (pokud ještě není) a stáhne PDF s rozborem"
   },
   "auth": {
     "signingIn": "Přihlašování...",
@@ -2092,6 +2095,8 @@
     "doublesServePoints": "Body na podání {won}/{served} ({percent} %)",
     "doublesServeSecond": "Na 2. podání {count}×",
     "doublesServeAces": "Esa {count}",
-    "doublesServeDoubleFaults": "Dvojchyby {count}"
+    "doublesServeDoubleFaults": "Dvojchyby {count}",
+    "aiAutoPdf": "Připravuji PDF s AI rozborem…",
+    "aiAutoPdfWaiting": "Nechte stránku otevřenou: PDF s rozborem se stáhne, jakmile bude hotový (obvykle do minuty)."
   }
 }
